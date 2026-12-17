@@ -300,11 +300,15 @@
                         <i class="fa-solid fa-chart-column text-blue-900"></i>
                         教師統計分析後台
                     </h2>
-                    <p class="text-xs text-slate-500 mt-1">
-                        資料即時同步自學生端提交紀錄（使用瀏覽器 LocalStorage 保存，初始為清空狀態）
+                    <p id="sync-status-text" class="text-xs text-slate-500 mt-1">
+                        資料即時同步自 Google Sheet 雲端試算表（若尚未設定 doGet 讀取腳本，將顯示本地暫存紀錄）
                     </p>
                 </div>
                 <div class="flex flex-wrap gap-2">
+                    <button id="btn-sync-sheet" onclick="syncFromGoogleSheet(true)" class="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-sm font-semibold transition flex items-center gap-2 shadow-sm">
+                        <i id="icon-sync-sheet" class="fa-solid fa-rotate"></i>
+                        <span>從 Google Sheet 重新同步</span>
+                    </button>
                     <button onclick="exportToCSV()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition flex items-center gap-2 shadow-sm">
                         <i class="fa-solid fa-file-csv"></i>匯出 CSV
                     </button>
@@ -982,6 +986,7 @@
         let barChartInstance = null;
         let doughnutChartInstance = null;
         let currentBarSort = 'num'; // 'num' or 'count'
+        let isSyncing = false;      // 避免重複點擊同步
 
         // 5. 初始化
         window.onload = function() {
@@ -1042,6 +1047,8 @@
                 btnTeacher.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-teal-600 text-white shadow";
                 btnStudent.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-blue-100 hover:bg-white/10";
                 renderTeacherDashboard();
+                // 切換至教師後台時自動背景同步 Google Sheet 最新資料
+                syncFromGoogleSheet(false);
             }
         }
 
@@ -1339,6 +1346,91 @@
         }
 
         // 8. 教師後台統計與圖表渲染
+
+        // 從 Google Sheet 抓取最新訂正資料並覆蓋更新後台統計
+        async function syncFromGoogleSheet(notify = true) {
+            if (isSyncing) return;
+            isSyncing = true;
+
+            const btn = document.getElementById('btn-sync-sheet');
+            const icon = document.getElementById('icon-sync-sheet');
+            const statusText = document.getElementById('sync-status-text');
+
+            if (icon) icon.classList.add('fa-spin');
+            if (btn) btn.disabled = true;
+            if (statusText) {
+                statusText.innerHTML = `<span class="text-blue-700 font-medium"><i class="fa-solid fa-spinner fa-spin mr-1"></i>正在從 Google Sheet 同步最新資料...</span>`;
+            }
+
+            try {
+                const response = await fetch(GOOGLE_SHEET_URL, { method: 'GET' });
+                if (!response.ok) {
+                    throw new Error(`HTTP 狀態碼錯誤: ${response.status}`);
+                }
+
+                const rawData = await response.json();
+                if (!Array.isArray(rawData)) {
+                    throw new Error('回傳格式不是預期的陣列資料，請確認 Google Apps Script 已加入 doGet 函式並重新部署為新版本。');
+                }
+
+                // 轉換 Google Sheet 回傳格式為後台統計格式
+                const formattedRecords = rawData.map(item => {
+                    const seat = String(item.seat || '').trim();
+                    const name = String(item.name || '').trim();
+                    const studentId = [seat, name].filter(Boolean).join(' ') || '未填寫座號姓名';
+                    const checked = Array.isArray(item.questions)
+                        ? item.questions.map(n => parseInt(n, 10)).filter(n => !isNaN(n) && n >= 1 && n <= 41).sort((a, b) => a - b)
+                        : [];
+                    const correctCount = Number(item.correctCount || 0);
+
+                    // 格式化時間戳記
+                    let ts = '';
+                    if (item.timestamp) {
+                        const d = new Date(item.timestamp);
+                        if (!isNaN(d.getTime())) {
+                            ts = `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+                        } else {
+                            ts = String(item.timestamp);
+                        }
+                    }
+
+                    return {
+                        studentId: studentId,
+                        checked: checked,
+                        simPassed: checked.slice(0, correctCount),
+                        firstTryTotal: checked.length,
+                        firstTryCorrect: Math.min(correctCount, checked.length),
+                        timestamp: ts
+                    };
+                });
+
+                // 覆蓋儲存並重新渲染所有圖表與表格
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(formattedRecords));
+                renderTeacherDashboard();
+
+                const now = new Date();
+                const syncTime = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+                if (statusText) {
+                    statusText.innerHTML = `<span class="text-emerald-700 font-semibold"><i class="fa-solid fa-cloud-arrow-down mr-1"></i>已成功同步 ${formattedRecords.length} 筆最新紀錄（最後更新：${syncTime}）</span>`;
+                }
+                if (notify) {
+                    showToast(`已從 Google Sheet 同步 ${formattedRecords.length} 筆最新紀錄！`, 'success');
+                }
+            } catch (err) {
+                console.error('Google Sheet 同步失敗:', err);
+                if (statusText) {
+                    statusText.innerHTML = `<span class="text-rose-600 font-medium"><i class="fa-solid fa-circle-exclamation mr-1"></i>雲端同步失敗：請確認 Apps Script 已加入 doGet 並部署為「新版本」（目前顯示本機暫存資料）</span>`;
+                }
+                if (notify) {
+                    showToast('同步失敗，請確認 Apps Script 已加入 doGet 函式並重新部署', 'error');
+                }
+            } finally {
+                if (icon) icon.classList.remove('fa-spin');
+                if (btn) btn.disabled = false;
+                isSyncing = false;
+            }
+        }
+
         function renderTeacherDashboard() {
             const records = getRecords();
 
