@@ -966,6 +966,8 @@
         ];
         // 3. 儲存鍵值 (初始化為空陣列，不預載任何模擬數據)
         const STORAGE_KEY = 'eng_u11_correction_records_v2';
+        // Google Apps Script 網頁應用程式網址 (跨裝置即時彙整至 Google Sheet)
+        const GOOGLE_SHEET_URL = "https://script.google.com/macros/s/AKfycbycYXe6azetCuA9qSpihHwYixDFU7jhfvWuwkrJrJdaFd1UGXVrSSzOJ9qArQdQ1T0z/exec";
 
         // 4. 狀態變數
         let currentStudentId = '';
@@ -1295,7 +1297,33 @@
                 records.push(record);
             }
             localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-            showToast(`成功提交「${currentStudentId}」的訂正紀錄至教師後台！`, 'success');
+
+            // 拆解「班級座號」與「姓名」（以第一個空白分隔）
+            const spaceIdx = currentStudentId.indexOf(' ');
+            const studentSeat = spaceIdx > -1 ? currentStudentId.slice(0, spaceIdx).trim() : currentStudentId;
+            const studentName = spaceIdx > -1 ? currentStudentId.slice(spaceIdx + 1).trim() : '';
+
+            // 同步透過 fetch POST 回傳至老師的 Google Sheet
+            const payload = {
+                seat: studentSeat,
+                name: studentName,
+                questions: record.checked,
+                correctCount: record.simPassed.length
+            };
+
+            fetch(GOOGLE_SHEET_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            })
+            .then(() => {
+                showToast(`「${currentStudentId}」的訂正紀錄已成功傳送給老師！`, 'success');
+            })
+            .catch(err => {
+                console.error("Google Sheet 傳送失敗:", err);
+                showToast('已儲存於本機，但雲端傳送時發生網路錯誤，請稍後再試', 'error');
+            });
         }
 
         function resetStudentSession() {
