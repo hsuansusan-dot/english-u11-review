@@ -1,0 +1,1576 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英文學習卷智慧訂正與教師後台統計系統｜Lesson 7</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    colors: {
+                        academy: {
+                            navy: '#1e3a8a',
+                            dark: '#0f172a',
+                            teal: '#0d9488',
+                            emerald: '#10b981',
+                            bg: '#f1f5f9',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f1f5f9;
+            color: #1e293b;
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* 卡片進場動畫 */
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-gradient-to-r from-slate-900 via-blue-900 to-teal-900 text-white shadow-lg sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-teal-500/20 border border-teal-400/30 p-2.5 rounded-xl text-teal-300">
+                    <i class="fa-solid fa-graduation-cap text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-wide leading-tight">英文學習卷智慧訂正系統</h1>
+                    <p class="text-xs text-blue-200">英文1 學習卷 第11回：Lesson 7 From Trash to Triumph（共 41 題）</p>
+                </div>
+            </div>
+
+            <!-- 雙模式切換按鈕 -->
+            <div class="flex items-center bg-slate-900/60 p-1 rounded-xl border border-white/10">
+                <button id="btn-mode-student" onclick="switchMode('student')"
+                    class="px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-teal-600 text-white shadow">
+                    <i class="fa-solid fa-user-pen"></i>
+                    <span>學生訂正專區</span>
+                </button>
+                <button id="btn-mode-teacher" onclick="switchMode('teacher')"
+                    class="px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-blue-100 hover:bg-white/10">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>教師統計後台</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 自訂提示訊息 Toast -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ========================================= -->
+        <!-- 學生訂正專區 (Student View)               -->
+        <!-- ========================================= -->
+        <section id="view-student" class="fade-in space-y-6">
+
+            <!-- 學生身分輸入 & 個人進度列 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <!-- 身分卡片 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 text-blue-900 font-bold mb-3">
+                            <i class="fa-solid fa-id-card text-teal-600"></i>
+                            <span>學生身分設定</span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="student-id-input" placeholder="例如：101-05 陳小美"
+                                class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm">
+                            <button onclick="saveStudentInfo()"
+                                class="px-4 py-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl text-sm font-semibold transition whitespace-nowrap">
+                                <i class="fa-solid fa-check mr-1"></i>確認身分
+                            </button>
+                        </div>
+                        <p id="current-student-display" class="text-xs text-slate-500 mt-2">
+                            目前尚未設定身分（提交紀錄前請先輸入座號與姓名）
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 個人訂正進度卡片 -->
+                <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                    <div class="space-y-1 flex-1">
+                        <div class="flex items-center gap-2 text-blue-900 font-bold">
+                            <i class="fa-solid fa-list-check text-emerald-600"></i>
+                            <span>本次訂正進度追蹤</span>
+                        </div>
+                        <div class="flex flex-wrap gap-3 text-sm mt-2">
+                            <span class="bg-blue-50 text-blue-800 px-3 py-1 rounded-full font-medium border border-blue-100">
+                                已查詢/訂正：<strong id="stat-my-checked">0</strong> 題
+                            </span>
+                            <span class="bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full font-medium border border-emerald-100">
+                                類似題通過：<strong id="stat-my-passed">0</strong> 題
+                            </span>
+                            <span class="bg-amber-50 text-amber-800 px-3 py-1 rounded-full font-medium border border-amber-100">
+                                類似題首次答對率：<strong id="stat-my-rate">0%</strong>
+                            </span>
+                        </div>
+                        <div id="my-completed-tags" class="flex flex-wrap gap-1.5 pt-2 text-xs">
+                            <span class="text-slate-400">尚未完成任何題目</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2 w-full sm:w-auto">
+                        <button onclick="submitSessionToBackend()"
+                            class="w-full sm:w-auto px-5 py-3 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white rounded-xl font-bold shadow-md transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>提交本次訂正紀錄</span>
+                        </button>
+                        <button onclick="resetStudentSession()"
+                            class="w-full sm:w-auto px-4 py-1.5 text-xs text-slate-500 hover:text-rose-600 transition text-center">
+                            清空目前暫存
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 題號查詢與快速選擇 + 詳解區 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+                <!-- 左側：題號查詢與 1-41 快速按鈕 -->
+                <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5 lg:sticky lg:top-24">
+                    <div>
+                        <label for="question-number-input" class="block text-sm font-bold text-blue-900 mb-2">
+                            <i class="fa-solid fa-magnifying-glass text-teal-600 mr-1.5"></i>輸入考題號碼 (1–41)
+                        </label>
+                        <div class="flex gap-2">
+                            <input type="number" id="question-number-input" min="1" max="41" placeholder="輸入 1~41"
+                                onkeydown="if(event.key==='Enter') jumpToQuestionInput()"
+                                class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-center font-bold text-lg">
+                            <button onclick="jumpToQuestionInput()"
+                                class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white rounded-xl font-semibold transition">
+                                查詢詳解
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="border-t border-slate-100 pt-4 space-y-3 max-h-[55vh] overflow-y-auto pr-1">
+                        <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+                            <span class="font-semibold text-slate-700">快速題號清單</span>
+                            <span class="flex items-center gap-2">
+                                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>已完成</span>
+                                <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>檢視中</span>
+                            </span>
+                        </div>
+                        <div id="question-grid-container" class="space-y-3">
+                            <!-- 由 JS 動態產生各大題與 1~41 按鈕 -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：詳解與類似題作答區 -->
+                <div class="lg:col-span-8 space-y-6">
+                    <!-- 尚未選題時的歡迎畫面 -->
+                    <div id="detail-placeholder" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 text-center">
+                        <div class="w-20 h-20 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <i class="fa-solid fa-book-open-reader text-3xl"></i>
+                        </div>
+                        <h2 class="text-xl font-bold text-slate-800 mb-2">請輸入或點選要訂正的題號</h2>
+                        <p class="text-slate-500 text-sm max-w-md mx-auto">
+                            從左側輸入題號（1–41）或點擊按鈕，即可查看該題的完整中文翻譯與文法解析，並透過「類似題」確認是否完全學會！
+                        </p>
+                    </div>
+
+                    <!-- 詳解內容卡片 (動態顯示) -->
+                    <div id="detail-card" class="hidden space-y-6 fade-in">
+                        <!-- 1. 詳解區塊 -->
+                        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                            <div class="bg-slate-900 text-white px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-3">
+                                    <span id="q-badge-num" class="bg-teal-500 text-white text-sm font-bold px-3 py-1 rounded-lg">第 1 題</span>
+                                    <span id="q-badge-cat" class="text-blue-200 text-sm font-medium">I. 文意字彙與詞類變化</span>
+                                </div>
+                                <span id="q-status-pill" class="text-xs px-3 py-1 rounded-full bg-slate-700 text-slate-200">
+                                    待完成類似題
+                                </span>
+                            </div>
+
+                            <div class="p-6 space-y-5">
+                                <!-- 原題目/重點提示 -->
+                                <div>
+                                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">原題重點 / 題幹</h3>
+                                    <div id="q-original" class="text-slate-800 font-medium bg-slate-50 border border-slate-200 rounded-xl p-4 leading-relaxed"></div>
+                                </div>
+
+                                <!-- 正確答案 -->
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                                    <span class="text-sm font-bold text-emerald-800 whitespace-nowrap">
+                                        <i class="fa-solid fa-circle-check mr-1.5"></i>正確答案：
+                                    </span>
+                                    <span id="q-answer" class="text-lg font-bold text-emerald-700"></span>
+                                </div>
+
+                                <!-- 中文翻譯與詳細解析 -->
+                                <div>
+                                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">中文翻譯與詳細解析</h3>
+                                    <div id="q-explanation" class="text-slate-700 text-sm sm:text-base leading-relaxed space-y-2 bg-blue-50/60 border border-blue-100 rounded-xl p-4"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. 類似題即測即評區塊 -->
+                        <div class="bg-white rounded-2xl shadow-sm border-2 border-teal-500/40 overflow-hidden">
+                            <div class="bg-teal-50 px-6 py-3.5 border-b border-teal-100 flex items-center justify-between">
+                                <div class="flex items-center gap-2 text-teal-900 font-bold">
+                                    <i class="fa-solid fa-bolt text-amber-500"></i>
+                                    <span>舉一反三：類似題挑戰</span>
+                                </div>
+                                <span id="sim-attempts-text" class="text-xs text-teal-700 font-medium">答對即標記該題訂正完成</span>
+                            </div>
+
+                            <div class="p-6 space-y-4">
+                                <p id="sim-question" class="text-slate-800 font-semibold text-base leading-relaxed"></p>
+                                <div id="sim-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <!-- 選項由 JS 產生 -->
+                                </div>
+                                <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                                    <button id="btn-submit-sim" onclick="submitSimilarAnswer()"
+                                        class="px-6 py-2.5 bg-blue-900 hover:bg-blue-800 text-white rounded-xl font-semibold transition shadow-sm flex items-center gap-2">
+                                        <i class="fa-solid fa-check-double"></i>
+                                        <span>送出答案</span>
+                                    </button>
+                                    <div class="flex gap-2">
+                                        <button onclick="navigateQuestion(-1)" class="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium">
+                                            <i class="fa-solid fa-chevron-left mr-1"></i>上一題
+                                        </button>
+                                        <button onclick="navigateQuestion(1)" class="px-3 py-2 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm font-medium">
+                                            下一題<i class="fa-solid fa-chevron-right ml-1"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <!-- 評分回饋訊息 -->
+                                <div id="sim-feedback" class="hidden rounded-xl p-4 text-sm leading-relaxed"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- ========================================= -->
+        <!-- 教師統計後台 (Teacher Dashboard)           -->
+        <!-- ========================================= -->
+        <section id="view-teacher" class="hidden fade-in space-y-6">
+
+            <!-- 後台標題與操作列 -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-column text-blue-900"></i>
+                        教師統計分析後台
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-1">
+                        資料即時同步自學生端提交紀錄（使用瀏覽器 LocalStorage 保存，初始為清空狀態）
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="exportToCSV()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition flex items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-file-csv"></i>匯出 CSV
+                    </button>
+                    <button onclick="clearAllRecords()" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-sm font-semibold transition flex items-center gap-2">
+                        <i class="fa-solid fa-trash-can"></i>清空所有紀錄
+                    </button>
+                </div>
+            </div>
+
+            <!-- 數據總覽卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-users"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">總訂正人次</p>
+                        <p id="kpi-total-students" class="text-2xl font-bold text-slate-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-clipboard-list"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">平均每生訂正題數</p>
+                        <p id="kpi-avg-questions" class="text-2xl font-bold text-slate-900">0</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">全班最常錯題 (Top 1)</p>
+                        <p id="kpi-top-wrong" class="text-2xl font-bold text-rose-600">-</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-award"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-medium">類似題首次通過率</p>
+                        <p id="kpi-pass-rate" class="text-2xl font-bold text-emerald-600">0%</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 視覺化圖表區 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 長條圖：1-41 各題訂正次數 -->
+                <div class="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-chart-bar text-teal-600"></i>
+                            各題錯誤／訂正次數分佈
+                        </h3>
+                        <div class="flex bg-slate-100 p-1 rounded-lg text-xs">
+                            <button id="sort-by-num" onclick="setBarSort('num')" class="px-3 py-1 rounded-md bg-white shadow text-slate-800 font-semibold">依題號 (1–41)</button>
+                            <button id="sort-by-count" onclick="setBarSort('count')" class="px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 font-medium">依錯誤次數排序</button>
+                        </div>
+                    </div>
+                    <div id="bar-chart-empty" class="hidden h-80 w-full flex flex-col items-center justify-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <i class="fa-solid fa-chart-simple text-4xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-medium text-slate-500">尚無學生訂正紀錄</p>
+                        <p class="text-xs text-slate-400 mt-1">學生提交訂正後，圖表將自動即時繪製</p>
+                    </div>
+                    <div id="bar-chart-wrapper" class="h-80 w-full relative">
+                        <canvas id="chart-bar-questions"></canvas>
+                    </div>
+                </div>
+
+                <!-- 環圈圖：各大題錯題佔比 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-2 mb-4">
+                        <i class="fa-solid fa-chart-pie text-blue-700"></i>
+                        各大題錯題佔比分析
+                    </h3>
+                    <div id="doughnut-chart-empty" class="hidden h-72 w-full flex-1 flex flex-col items-center justify-center text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                        <i class="fa-solid fa-chart-pie text-4xl mb-2 text-slate-300"></i>
+                        <p class="text-sm font-medium text-slate-500">尚無學生訂正紀錄</p>
+                        <p class="text-xs text-slate-400 mt-1">等待學生提交資料中</p>
+                    </div>
+                    <div id="doughnut-chart-wrapper" class="h-72 w-full relative flex-1 flex items-center justify-center">
+                        <canvas id="chart-doughnut-categories"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top 5 高頻錯題排行榜 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-ranking-star text-amber-500"></i>
+                        高頻錯題排行榜 (Top 5 錯題)
+                    </h3>
+                    <span class="text-xs text-slate-500">建議優先於課堂檢討講解</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+                            <tr>
+                                <th class="px-6 py-3">排名</th>
+                                <th class="px-6 py-3">題號</th>
+                                <th class="px-6 py-3">大題類別</th>
+                                <th class="px-6 py-3">錯誤人數 / 占比</th>
+                                <th class="px-6 py-3">核心考點與正解</th>
+                            </tr>
+                        </thead>
+                        <tbody id="top5-tbody" class="divide-y divide-slate-100">
+                            <!-- JS 動態產生 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 學生訂正明細表 -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-table-list text-teal-600"></i>
+                        學生訂正明細表
+                    </h3>
+                    <div class="relative w-full sm:w-64">
+                        <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="search-student-input" oninput="renderStudentTable()" placeholder="搜尋座號或姓名..."
+                            class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b border-slate-200">
+                            <tr>
+                                <th class="px-6 py-3">座號／姓名</th>
+                                <th class="px-6 py-3">訂正題數</th>
+                                <th class="px-6 py-3">訂正題號清單</th>
+                                <th class="px-6 py-3">類似題首次答對率</th>
+                                <th class="px-6 py-3">提交時間</th>
+                            </tr>
+                        </thead>
+                        <tbody id="students-tbody" class="divide-y divide-slate-100">
+                            <!-- JS 動態產生 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 mt-10">
+        英文1學習卷 第11回：Lesson 7 From Trash to Triumph 智慧訂正系統 © 2026｜僅供教學與自我訂正使用
+    </footer>
+
+    <!-- ===================================================== -->
+    <!-- JavaScript 資料庫與核心邏輯                           -->
+    <!-- ===================================================== -->
+    <script>
+        // 1. 大題分類定義
+        const CATEGORIES = [
+            { id: 'I', name: 'I. 文意字彙與詞類變化', short: '文意字彙', range: [1, 10], color: '#3b82f6' },
+            { id: 'II', name: 'II. 文法選擇', short: '文法選擇', range: [11, 15], color: '#0d9488' },
+            { id: 'III', name: 'III. 綜合測驗', short: '綜合測驗', range: [16, 20], color: '#6366f1' },
+            { id: 'IV', name: 'IV. 文意選填', short: '文意選填', range: [21, 30], color: '#f59e0b' },
+            { id: 'V', name: 'V. 閱讀測驗', short: '閱讀測驗', range: [31, 33], color: '#ec4899' },
+            { id: 'VI', name: 'VI. 混合題', short: '混合題', range: [34, 36], color: '#8b5cf6' },
+            { id: 'VII', name: 'VII. 翻譯', short: '翻譯', range: [37, 41], color: '#10b981' },
+        ];
+
+        // 2. 完整 41 題詳解與類似題資料庫
+        const QUESTIONS = [
+            // I. 文意字彙與詞類變化 (1-10)
+            {
+                id: 1, cat: 'I',
+                original: "Kylie's planning to a_______y for a master's program in environmental science.",
+                answer: "apply",
+                explanation: "【中譯】Kylie 正在計劃申請環境科學的碩士課程。<br>【解析】apply for 為固定片語，意為「申請……」。to 後接原形動詞。",
+                simQ: "If you want to get that summer internship, you need to _______ for it before Friday.",
+                simOptions: ["(A) reply", "(B) apply", "(C) supply", "(D) imply"],
+                simAnswer: 1,
+                simExp: "apply for 意為「申請」。(A) 回覆 (C) 供應 (D) 暗示。"
+            },
+            {
+                id: 2, cat: 'I',
+                original: "The cat had been missing for days, but it s_______w found its way back home.",
+                answer: "somehow",
+                explanation: "【中譯】這隻貓已經失蹤好幾天了，但牠不知怎麼地找到了回家的路。<br>【解析】somehow (adv.) 表示「不知怎麼地、以某種方式」。",
+                simQ: "I lost my wallet at the concert, but _______ it ended up at the police station intact.",
+                simOptions: ["(A) however", "(B) somewhat", "(C) somehow", "(D) somewhere"],
+                simAnswer: 2,
+                simExp: "somehow 指「不知怎麼地」。(B) 有點 (D) 在某處。"
+            },
+            {
+                id: 3, cat: 'I',
+                original: "During the health checkup, the doctor told Joey that his upper body had to be b_______e, so he removed his shirt.",
+                answer: "bare",
+                explanation: "【中譯】在健康檢查期間，醫生告訴 Joey 他的上半身必須裸露，所以他脫掉了襯衫。<br>【解析】bare (adj.) 裸露的、光禿的。be 動詞後接形容詞。",
+                simQ: "Please don't walk on the beach with _______ feet; there might be broken glass.",
+                simOptions: ["(A) bear", "(B) bare", "(C) rare", "(D) fare"],
+                simAnswer: 1,
+                simExp: "bare feet 意為「赤腳」。(A) 熊；忍受 (C) 稀有的 (D) 票價。"
+            },
+            {
+                id: 4, cat: 'I',
+                original: "Aaron couldn't help but s_______m with excitement when his favorite team won the championship.",
+                answer: "scream",
+                explanation: "【中譯】當 Aaron 最喜歡的隊伍贏得冠軍時，他忍不住興奮地尖叫。<br>【解析】couldn't help but + VR 表示「忍不住……」，故填原形動詞 scream（尖叫）。",
+                simQ: "When the rollercoaster suddenly dropped, everyone started to _______ loudly.",
+                simOptions: ["(A) scream", "(B) screen", "(C) stream", "(D) scrape"],
+                simAnswer: 0,
+                simExp: "scream 指「尖叫」。(B) 螢幕 (C) 溪流 (D) 刮擦。"
+            },
+            {
+                id: 5, cat: 'I',
+                original: "A side effect of Sam's medication is that it sometimes makes him so d_______y that he has to sit down.",
+                answer: "dizzy",
+                explanation: "【中譯】Sam 所服用藥物的一個副作用是，有時會讓他感到非常暈眩，以致於他必須坐下來。<br>【解析】make + O + adj.，dizzy (adj.) 表示「暈眩的」。",
+                simQ: "After spinning around ten times, the little boy felt very _______ and almost fell over.",
+                simOptions: ["(A) busy", "(B) dizzy", "(C) lazy", "(D) crazy"],
+                simAnswer: 1,
+                simExp: "dizzy 意為「頭暈的、暈眩的」，符合轉圈後的狀態。"
+            },
+            {
+                id: 6, cat: 'I',
+                original: "The singer was so popular that all the tickets for her c_______t sold out within an hour.",
+                answer: "concert",
+                explanation: "【中譯】這位歌手非常受歡迎，她演唱會的所有門票在一個小時內就售罄了。<br>【解析】concert (n.) 演唱會、音樂會。",
+                simQ: "We waited in line for three hours just to get front-row seats for the rock _______.",
+                simOptions: ["(A) contest", "(B) contact", "(C) concert", "(D) concept"],
+                simAnswer: 2,
+                simExp: "concert 為「演唱會」。(A) 比賽 (B) 聯絡 (D) 概念。"
+            },
+            {
+                id: 7, cat: 'I',
+                original: "The fireworks display d_______ed everyone watching from the riverside.",
+                answer: "dazzled",
+                explanation: "【中譯】煙火表演讓所有在河岸觀看的人目眩神迷。<br>【解析】dazzle (v.) 使目眩神迷、使驚嘆。描述過去事件用過去式 dazzled。",
+                simQ: "The magic show truly _______ the audience with its amazing illusions and lights.",
+                simOptions: ["(A) puzzled", "(B) dazzled", "(C) fizzled", "(D) drizzled"],
+                simAnswer: 1,
+                simExp: "dazzled 意為「使目眩神迷、令驚嘆」。(A) 使困惑。"
+            },
+            {
+                id: 8, cat: 'I',
+                original: "Although there is the possibility of failure, this should not _______ you from trying something new. (encourage)",
+                answer: "discourage",
+                explanation: "【中譯】雖然有失敗的可能性，但這不應該阻礙你嘗試新事物。<br>【解析】discourage sb. from V-ing 意為「勸阻／阻止某人做某事」，與 encourage（鼓勵）意思相反。",
+                simQ: "Bad weather shouldn't _______ you from going on the hiking trip you planned.",
+                simOptions: ["(A) encourage", "(B) discourage", "(C) discharge", "(D) discover"],
+                simAnswer: 1,
+                simExp: "discourage sb. from V-ing 為「阻止／打消某人做……的念頭」。"
+            },
+            {
+                id: 9, cat: 'I',
+                original: "Sam's friends proved to be _______ companions during both good times and bad. (faith)",
+                answer: "faithful",
+                explanation: "【中譯】無論在順境或逆境中，Sam 的朋友們都被證明是忠實的同伴。<br>【解析】名詞 faith 加上 -ful 轉為形容詞 faithful（忠實的），修飾名詞 companions。",
+                simQ: "A dog is often known as man's most _______ friend because it never leaves its owner.",
+                simOptions: ["(A) faith", "(B) faithfully", "(C) faithful", "(D) faithless"],
+                simAnswer: 2,
+                simExp: "名詞 friend 前需填入形容詞 faithful（忠實的）。"
+            },
+            {
+                id: 10, cat: 'I',
+                original: "The police were in hot _______ of the suspects who had fled the scene. (pursue)",
+                answer: "pursuit",
+                explanation: "【中譯】警方正火速追捕那些已經逃離現場的嫌犯。<br>【解析】in hot pursuit of 為固定片語，意為「緊追不捨」。pursue 的名詞形態為 pursuit。",
+                simQ: "She gave up her stable job in _______ of her lifelong dream to become a chef.",
+                simOptions: ["(A) pursue", "(B) pursuit", "(C) pursuing", "(D) pursuer"],
+                simAnswer: 1,
+                simExp: "in pursuit of 為「追求……」，介系詞 in 後需接名詞 pursuit。"
+            },
+
+            // II. 文法選擇 (11-15)
+            {
+                id: 11, cat: 'II',
+                original: "The little girl cried because she didn't know _______ turn to. (A) who should she (B) who to (C) who should (D) who",
+                answer: "(B) who to",
+                explanation: "【解析】本句運用 wh- + to + VR 的名詞片語句型。由於 turn to（向……求助）後面沒有受詞，因此選用疑問代名詞 who（而非 how）加上 to + VR，即 who to turn to。",
+                simQ: "I have too many clothes to wear and I really can't decide _______ to the party tonight.",
+                simOptions: ["(A) what should I wear", "(B) what to wear", "(C) how to wear", "(D) which wear"],
+                simAnswer: 1,
+                simExp: "wear 缺受詞，應用疑問代名詞 what 搭配 to + VR，構成 what to wear。"
+            },
+            {
+                id: 12, cat: 'II',
+                original: "Jerry decided to have his new bedroom _______ blue, his favorite color. (A) to paint (B) paint (C) painted (D) painting",
+                answer: "(C) painted",
+                explanation: "【解析】本題測驗使役動詞句型 have + O + p.p.。受詞 bedroom（臥室）是被油漆的，表達被動語態，故選過去分詞 painted。",
+                simQ: "My computer crashed yesterday, so I need to have it _______ before my presentation.",
+                simOptions: ["(A) repair", "(B) to repair", "(C) repaired", "(D) repairing"],
+                simAnswer: 2,
+                simExp: "computer 是「被修理」，故用 have + O + p.p. -> repaired。"
+            },
+            {
+                id: 13, cat: 'II',
+                original: "The books on this list are _______ I wanted to borrow from the library, but none of them are available right now. (A) the ones (B) which (C) that (D) them",
+                answer: "(A) the ones",
+                explanation: "【解析】本題需要一個「名詞」作為主要子句的主詞補語，同時當作後方形容詞子句（I wanted to borrow...）的先行詞，故選 the ones 代替前面出現過的複數名詞 books。",
+                simQ: "These apples are fresher than _______ we bought at the supermarket last week.",
+                simOptions: ["(A) the one", "(B) the ones", "(C) that", "(D) them"],
+                simAnswer: 1,
+                simExp: "替代特定複數名詞 apples 且後方有子句修飾時，應使用 the ones。"
+            },
+            {
+                id: 14, cat: 'II',
+                original: "These limited-edition bags _______ $10,000 each, but they still sold out within minutes. (A) cost (B) spent (C) took (D) paid",
+                answer: "(A) cost",
+                explanation: "【解析】cost 主詞為「事物」，後接金錢（三態同型 cost-cost-cost）。spend / pay 主詞必須是「人」；take 通常用於花費「時間」。",
+                simQ: "This brand-new laptop _______ me almost forty thousand dollars.",
+                simOptions: ["(A) spent", "(B) paid", "(C) cost", "(D) took"],
+                simAnswer: 2,
+                simExp: "主詞 laptop 為「事物」，花費「金錢」應用動詞 cost。"
+            },
+            {
+                id: 15, cat: 'II',
+                original: "Some of the books on the shelf were novels, but all _______ were poetry collections. (A) some (B) other (C) others (D) the others",
+                answer: "(D) the others",
+                explanation: "【解析】the others 指在特定範圍內（書架上的書），扣除一部分之後「剩下全部」的部分。題目有 all 且範圍明確，故選 (D)。",
+                simQ: "There are thirty students in my class. Ten are boys, and _______ are girls.",
+                simOptions: ["(A) others", "(B) the other", "(C) another", "(D) the others"],
+                simAnswer: 3,
+                simExp: "全班共 30 人（特定範圍），扣除 10 位男生後剩下全部（20 位女生）用 the others。"
+            },
+
+            // III. 綜合測驗 (16-20)
+            {
+                id: 16, cat: 'III',
+                original: "Before the show, I didn't know 16._______ to expect, but by the end, I thought the whole thing was just magical.",
+                answer: "(B) what",
+                explanation: "【解析】wh- + to + VR 的名詞片語句型，因 expect 為及物動詞缺乏受詞，故選表事物的疑問代名詞 what。",
+                simQ: "Because this is my first time visiting Japan, I'm not sure _______ to pack for the weather.",
+                simOptions: ["(A) how", "(B) what", "(C) when", "(D) where"],
+                simAnswer: 1,
+                simExp: "pack（打包）後面缺乏受詞「什麼東西」，故用 what to pack。"
+            },
+            {
+                id: 17, cat: 'III',
+                original: "It was such a smart idea, as the instruments cost 17._______ anything.",
+                answer: "(B) barely",
+                explanation: "【解析】barely、hardly、scarcely 等為否定副詞，意為「幾乎不」。cost barely anything 表示「幾乎不用花什麼錢」。",
+                simQ: "He was so exhausted that he could _______ keep his eyes open during the meeting.",
+                simOptions: ["(A) nearly", "(B) barely", "(C) almost", "(D) simply"],
+                simAnswer: 1,
+                simExp: "barely 表「幾乎不」，符合累到幾乎張不開眼睛的語意。"
+            },
+            {
+                id: 18, cat: 'III',
+                original: "Many of these children have been helping their families 18._______ from a very early age by collecting and selling trash.",
+                answer: "(D) make a living",
+                explanation: "【解析】(A) get carried away 陶醉；(B) come along 出現；(C) hang out 閒晃；(D) make a living 謀生、維持生計。收集並販賣垃圾是為了「謀生」。",
+                simQ: "Many artists find it difficult to _______ solely from selling their paintings.",
+                simOptions: ["(A) hang out", "(B) come along", "(C) get carried away", "(D) make a living"],
+                simAnswer: 3,
+                simExp: "make a living 意為「謀生、賺錢維生」。"
+            },
+            {
+                id: 19, cat: 'III',
+                original: "Yet clearly, they haven't let these humble beginnings stop them from 19._______ their musical dreams.",
+                answer: "(A) pursuing",
+                explanation: "【解析】(A) pursuing 追求；(B) dazzling 使炫目；(C) encouraging 鼓勵；(D) receiving 接收。pursue one's dreams 意為「追求夢想」。",
+                simQ: "Nothing can stop Maria from _______ her dream of becoming a doctor.",
+                simOptions: ["(A) pursuing", "(B) dazzling", "(C) encouraging", "(D) receiving"],
+                simAnswer: 0,
+                simExp: "pursue a dream（追求夢想），介系詞 from 後接動名詞 pursuing。"
+            },
+            {
+                id: 20, cat: 'III',
+                original: "20._______ those kids turn garbage into something beautiful was truly inspiring.",
+                answer: "(C) Seeing",
+                explanation: "【解析】一般動詞無法直接作為句子主詞，須改為動名詞（V-ing）或不定詞（to VR），故選 (C) Seeing。",
+                simQ: "_______ regular exercise every morning keeps you healthy and energetic.",
+                simOptions: ["(A) Do", "(B) Did", "(C) Doing", "(D) Done"],
+                simAnswer: 2,
+                simExp: "動名詞片語 Doing regular exercise 作主詞，後接單數動詞 keeps。"
+            },
+
+            // IV. 文意選填 (21-30)
+            {
+                id: 21, cat: 'IV',
+                original: "From an early age, Clara showed huge 21._______ as a musician.",
+                answer: "(A) potential",
+                explanation: "【解析】此處需填入名詞作為動詞 showed 的受詞。從早期展現出的音樂才華來看，「潛能 (potential)」最合適。",
+                simQ: "The coach believes the young runner has great _______ to win an Olympic medal someday.",
+                simOptions: ["(A) potential", "(B) attention", "(C) triumph", "(D) instrument"],
+                simAnswer: 0,
+                simExp: "have great potential to... 意為「有極大的潛力去……」。"
+            },
+            {
+                id: 22, cat: 'IV',
+                original: "Recognizing her talents, her father 22._______ her to learn to play the piano.",
+                answer: "(J) encouraged",
+                explanation: "【解析】此處需填入及物動詞。父親察覺她的天賦後，「鼓勵 (encouraged)」她學鋼琴。",
+                simQ: "My English teacher always _______ us to speak up and not be afraid of making mistakes.",
+                simOptions: ["(A) encouraged", "(B) discouraged", "(C) filled", "(D) triumphed"],
+                simAnswer: 0,
+                simExp: "encourage sb. to VR 意為「鼓勵某人做……」。"
+            },
+            {
+                id: 23, cat: 'IV',
+                original: "She thus did not have much time for childish things, as her days were 23._______ practice sessions.",
+                answer: "(D) filled with",
+                explanation: "【解析】測驗固定搭配 be filled with（充滿）。形容她的日子裡充滿了練習課程。",
+                simQ: "The classroom was _______ laughter when the teacher told a funny joke.",
+                simOptions: ["(A) tons of", "(B) filled with", "(C) made of", "(D) famous for"],
+                simAnswer: 1,
+                simExp: "be filled with 意為「充滿……」。"
+            },
+            {
+                id: 24, cat: 'IV',
+                original: "Fortunately, her hard work soon paid off and led to her first major 24._______ at just nine years old...",
+                answer: "(C) triumph",
+                explanation: "【解析】九歲首演獲得回報，代表取得了人生第一次重大的「成功／勝利 (triumph)」。",
+                simQ: "Winning the national science fair was a great _______ for our entire school.",
+                simOptions: ["(A) triumph", "(B) overseas", "(C) instrument", "(D) attention"],
+                simAnswer: 0,
+                simExp: "triumph 為名詞「巨大的成功、勝利」。"
+            },
+            {
+                id: 25, cat: 'IV',
+                original: "Clara's career then took flight with many 25._______ tours.",
+                answer: "(H) overseas",
+                explanation: "【解析】此處需填入形容詞修飾 tours（巡演），表示許多「海外的 (overseas)」演出。",
+                simQ: "After graduating from college, Kevin spent two years working _______ in Canada.",
+                simOptions: ["(A) invaluable", "(B) overseas", "(C) potential", "(D) attention"],
+                simAnswer: 1,
+                simExp: "overseas 可作形容詞或副詞，意為「海外的／在海外」。"
+            },
+            {
+                id: 26, cat: 'IV',
+                original: "On her travels, her genius continued attracting wider and wider 26._______.",
+                answer: "(B) attention",
+                explanation: "【解析】音樂家的天賦在巡演中持續吸引越來越廣泛的「注意 (attention)」。",
+                simQ: "The colorful street performance quickly caught the _______ of passing tourists.",
+                simOptions: ["(A) attention", "(B) triumph", "(C) determination", "(D) instrument"],
+                simAnswer: 0,
+                simExp: "catch/attract the attention of... 為「吸引……的注意」。"
+            },
+            {
+                id: 27, cat: 'IV',
+                original: "Besides performing, Clara also wrote 27._______ her own compositions.",
+                answer: "(F) tons of",
+                explanation: "【解析】此處修飾名詞 compositions（作品），表示創作了「大量的 (tons of)」樂曲。",
+                simQ: "We have _______ homework to finish before the long weekend begins.",
+                simOptions: ["(A) filled with", "(B) tons of", "(C) invaluable", "(D) overseas"],
+                simAnswer: 1,
+                simExp: "tons of + 名詞，表示「大量的……」。"
+            },
+            {
+                id: 28, cat: 'IV',
+                original: "Her favorite 28._______, the piano, thus became a powerful voice with which to express her thoughts...",
+                answer: "(I) instrument",
+                explanation: "【解析】鋼琴是她最喜歡的「樂器 (instrument)」，作同位語補充說明。",
+                simQ: "The violin is a difficult musical _______ to learn, but it sounds wonderful.",
+                simOptions: ["(A) potential", "(B) triumph", "(C) instrument", "(D) attention"],
+                simAnswer: 2,
+                simExp: "musical instrument 意為「樂器」。"
+            },
+            {
+                id: 29, cat: 'IV',
+                original: "However, Clara didn't show a lot of 29._______ only when it came to mastering the piano.",
+                answer: "(E) determination",
+                explanation: "【解析】根據文意，她在精通鋼琴與推廣丈夫及友人作品上展現了極大的「決心 (determination)」。",
+                simQ: "With hard work and strong _______, you can overcome almost any obstacle.",
+                simOptions: ["(A) determination", "(B) instrument", "(C) overseas", "(D) tons of"],
+                simAnswer: 0,
+                simExp: "strong determination 意為「堅強的決心」。"
+            },
+            {
+                id: 30, cat: 'IV',
+                original: "...sharing a lesson as 30._______ today as it was in her time.",
+                answer: "(G) invaluable",
+                explanation: "【解析】as...as 比較句型需填入形容詞。音樂分享的啟示至今依然「極其珍貴 (invaluable)」。",
+                simQ: "My grandmother's advice has been _______ to me throughout my life.",
+                simOptions: ["(A) invaluable", "(B) potential", "(C) attention", "(D) triumph"],
+                simAnswer: 0,
+                simExp: "invaluable 意為「無價的、極其珍貴的」（注意：並非沒有價值）。"
+            },
+
+            // V. 閱讀測驗 (31-33)
+            {
+                id: 31, cat: 'V',
+                original: "What might be the best title for this passage? (關於音樂對鱷魚、蚊子、貓的影響)",
+                answer: "(B) The Varied Influences of Music on Animals",
+                explanation: "【解析】本文並未偏重描述某一物種，而是列舉鱷魚、蚊子、貓等不同實驗案例，探討音樂如何以多種方式影響動物的行為，故選 (B)。",
+                simQ: "If an article discusses how classical music helps cows produce more milk and calms anxious dogs, what is the best title?",
+                simOptions: ["(A) How to Raise Happy Cows", "(B) The Effects of Music on Different Animals", "(C) Classical Music History", "(D) Training Dogs to Sing"],
+                simAnswer: 1,
+                simExp: "涵蓋多個物種的音樂影響，最適合的主旨是 (B)。"
+            },
+            {
+                id: 32, cat: 'V',
+                original: "How does the author support the claim that music has significant effects on animals?",
+                answer: "(D) By discussing various animals and their specific responses to different music.",
+                explanation: "【解析】作者列舉了鱷魚聽古典樂、蚊子聽電音、貓聽呼嚕聲等不同動物對不同音樂的具體反應來支持論點。",
+                simQ: "How do writers usually make their scientific claims more convincing in an essay?",
+                simOptions: ["(A) By sharing personal guesses only", "(B) By providing specific examples and experiments", "(C) By ignoring opposing facts", "(D) By repeating the same sentence"],
+                simAnswer: 1,
+                simExp: "舉出具體案例與實驗結果是支持科學論點最常見的方式。"
+            },
+            {
+                id: 33, cat: 'V',
+                original: "Which of the following statements is FALSE about the effects of music on animals as discussed in the passage?",
+                answer: "(C) Mosquitoes listening to Skrillex's music are more likely to reproduce.",
+                explanation: "【解析】文章明確指出聽了 Skrillex 歌曲的蚊子「較不會 (less likely)」叮咬或繁殖，因此 (C) 說 more likely 是錯誤敘述。",
+                simQ: "Text: 'Drinking water regularly can reduce the risk of headaches.' Which statement is FALSE?",
+                simOptions: ["(A) Water helps prevent headaches.", "(B) People who drink water get fewer headaches.", "(C) Drinking water increases the chance of headaches.", "(D) Hydration is good for health."],
+                simAnswer: 2,
+                simExp: "原文說 reduce（降低），故 (C) 的 increases（增加）與原文相反，為 FALSE。"
+            },
+
+            // VI. 混合題 (34-36)
+            {
+                id: 34, cat: 'VI',
+                original: "Based on the article, which of the following pictures mostly likely represents a 'maraca'?",
+                answer: "(D)",
+                explanation: "【解析】文章提到材料有塑膠瓶（bottle）與衛生紙筒（toilet paper tube）作為手把（handle），推論其外型應如沙鈴狀，故選 (D)。",
+                simQ: "A DIY drum made by stretching a balloon tightly over the top of a tin can would look most like a _______.",
+                simOptions: ["(A) long wooden stick", "(B) flat piece of paper", "(C) cylinder with a smooth top surface", "(D) triangle made of wire"],
+                simAnswer: 2,
+                simExp: "罐子加上氣球頂面會呈現圓柱體且頂部平滑的鼓狀。"
+            },
+            {
+                id: 35, cat: 'VI',
+                original: "According to this article, which TWO of the following statements are true about the homemade maracas?",
+                answer: "(B) (C)",
+                explanation: "【解析】(B) 正確：第一步指出想要較安靜的聲音可選沙子、鹽或小橡皮擦。(C) 正確：第二步指出將衛生紙筒固定在瓶蓋作為手把。(A) 應鎖緊瓶蓋；(D) 建議用不同填充物改變音高；(E) 自製沙鈴也可裝飾得繽紛有趣。",
+                simQ: "Text: 'To make the shaker quieter, use salt instead of dried beans.' Which statement is TRUE?",
+                simOptions: ["(A) Dried beans make no sound.", "(B) Salt creates a softer sound than dried beans.", "(C) Salt should not be used in shakers.", "(D) Shakers must always be very loud."],
+                simAnswer: 1,
+                simExp: "quieter 意為更安靜，與 softer sound 語意相符。"
+            },
+            {
+                id: 36, cat: 'VI',
+                original: "Start by filling a plastic bottle with different _______ such as dry beans or rice, that can produce different noises...",
+                answer: "materials",
+                explanation: "【解析】介系詞 with 後需接名詞，配合後方的舉例 dry beans or rice（乾豆子或米），原文中最適當的詞彙是 materials（材料）。",
+                simQ: "The recycled art project used various _______ such as old newspapers, bottle caps, and cardboard.",
+                simOptions: ["(A) material", "(B) materials", "(C) materially", "(D) materialize"],
+                simAnswer: 1,
+                simExp: "various（各種的）後面應接複數名詞 materials。"
+            },
+
+            // VII. 翻譯 (37-41)
+            {
+                id: 37, cat: 'VII',
+                original: "Laura一直都興奮期待她生日的到來，以致於她前一個晚上睡不著覺。 Laura _______ _______ _______ _______ her birthday with so much excitement that...",
+                answer: "was looking forward to",
+                explanation: "【解析】測驗過去進行式與片語 look forward to + N/V-ing（期待……）。",
+                simQ: "All the students are looking forward _______ the school trip next Friday.",
+                simOptions: ["(A) for", "(B) at", "(C) to", "(D) on"],
+                simAnswer: 2,
+                simExp: "look forward to 為固定片語，介系詞必須用 to。"
+            },
+            {
+                id: 38, cat: 'VII',
+                original: "子夜鐘聲一敲響，仙杜瑞拉如夢似幻的舞會之夜就將結束。 _______ _______ _______ the clock strikes midnight...",
+                answer: "As soon as",
+                explanation: "【解析】as soon as 為從屬連接詞，表示「一……就……」。置句首時第一個字母大寫。",
+                simQ: "_______ the bell rang, the students rushed out of the classroom.",
+                simOptions: ["(A) As long as", "(B) As soon as", "(C) As far as", "(D) As well as"],
+                simAnswer: 1,
+                simExp: "as soon as 意為「一……就……」，符合鐘聲一響就衝出教室的語意。"
+            },
+            {
+                id: 39, cat: 'VII',
+                original: "如果你只專注於負面事物，將不會有任何好結果由我們的討論產生。 nothing good can _______ _______ _______ our discussion.",
+                answer: "come out of",
+                explanation: "【解析】come out of 為固定片語，意為「由……產生、從……得出」。助動詞 can 後接原形動詞。",
+                simQ: "We hope a practical solution will come _______ this important meeting.",
+                simOptions: ["(A) out of", "(B) up with", "(C) across", "(D) along"],
+                simAnswer: 0,
+                simExp: "come out of 意為「由……產生」。(B) come up with 想出。"
+            },
+            {
+                id: 40, cat: 'VII',
+                original: "James 和 Alyssa 正請人來裝潢他們的新房子。 (S + have + O + p.p.)",
+                answer: "James and Alyssa are having their new house decorated.",
+                explanation: "【解析】現在進行式（正請人）搭配使役被動句型 have + O + p.p.。house 是「被裝潢」，故用過去分詞 decorated。",
+                simQ: "Choose the best translation:「他昨天請人修理了他的腳踏車。」",
+                simOptions: [
+                    "(A) He had his bicycle repaired yesterday.",
+                    "(B) He had repaired his bicycle yesterday.",
+                    "(C) He had his bicycle repair yesterday.",
+                    "(D) He was having his bicycle to repair yesterday."
+                ],
+                simAnswer: 0,
+                simExp: "受詞 bicycle 與 repair 為被動關係，故用 had + his bicycle + repaired。"
+            },
+            {
+                id: 41, cat: 'VII',
+                original: "但他們無法決定是否要為客廳添購一個櫃子(cabinet)。 (...wh- + to + VR...)",
+                answer: "But they can't decide whether to buy a cabinet for the living room.",
+                explanation: "【解析】名詞子句「是否應該買」可簡化為 whether + to + VR 結構。注意「是否」簡化時只使用 whether，不可用 if。",
+                simQ: "Choose the correct sentence:",
+                simOptions: [
+                    "(A) She doesn't know if to accept the job offer.",
+                    "(B) She doesn't know whether to accept the job offer.",
+                    "(C) She doesn't know whether accepting the job offer.",
+                    "(D) She doesn't know whether accept the job offer."
+                ],
+                simAnswer: 1,
+                simExp: "表達「是否要做……」的不定詞片語只能使用 whether to + VR。"
+            }
+        ];
+
+        // 3. 預設模擬學生資料 (供教師後台一打開即可看到完整圖表)
+        const DEFAULT_RECORDS = [
+            {
+                studentId: "101-01 王小明",
+                checked: [1, 8, 12, 14, 16, 20, 29, 33, 40, 41],
+                simPassed: [1, 8, 12, 14, 16, 20, 29, 33, 40, 41],
+                firstTryTotal: 10,
+                firstTryCorrect: 7,
+                timestamp: "2026/12/16 14:20"
+            },
+            {
+                studentId: "101-05 林佳穎",
+                checked: [10, 12, 15, 17, 23, 30, 33, 37, 40],
+                simPassed: [10, 12, 15, 17, 23, 30, 33, 37, 40],
+                firstTryTotal: 9,
+                firstTryCorrect: 8,
+                timestamp: "2026/12/16 15:05"
+            },
+            {
+                studentId: "101-08 張家豪",
+                checked: [3, 7, 10, 12, 14, 15, 20, 29, 30, 33, 35, 39, 40, 41],
+                simPassed: [3, 7, 10, 12, 14, 15, 20, 29, 30, 33, 35, 39, 40, 41],
+                firstTryTotal: 14,
+                firstTryCorrect: 9,
+                timestamp: "2026/12/16 16:40"
+            },
+            {
+                studentId: "101-12 陳昱廷",
+                checked: [8, 11, 12, 13, 18, 20, 24, 30, 36, 40],
+                simPassed: [8, 11, 12, 13, 18, 20, 24, 30, 36, 40],
+                firstTryTotal: 10,
+                firstTryCorrect: 8,
+                timestamp: "2026/12/17 07:50"
+            },
+            {
+                studentId: "101-18 黃詩涵",
+                checked: [12, 14, 15, 20, 30, 33, 40, 41],
+                simPassed: [12, 14, 15, 20, 30, 33, 40, 41],
+                firstTryTotal: 8,
+                firstTryCorrect: 7,
+                timestamp: "2026/12/17 08:10"
+            },
+            {
+                studentId: "101-24 吳柏翰",
+                checked: [2, 8, 10, 12, 13, 15, 20, 29, 33, 35, 38, 40, 41],
+                simPassed: [2, 8, 10, 12, 13, 15, 20, 29, 33, 35, 38, 40, 41],
+                firstTryTotal: 13,
+                firstTryCorrect: 9,
+                timestamp: "2026/12/17 08:25"
+            }
+        ];
+        // 3. 儲存鍵值 (初始化為空陣列，不預載任何模擬數據)
+        const STORAGE_KEY = 'eng_u11_correction_records_v2';
+
+        // 4. 狀態變數
+        let currentStudentId = '';
+        let currentQuestionId = null;
+        let selectedSimOption = null;
+        let sessionChecked = new Set();     // 本次查看過的題號
+        let sessionPassed = new Set();      // 本次類似題答對的題號
+        let sessionAttempts = {};           // { qId: 嘗試次數 }
+        let sessionFirstTryCorrect = 0;     // 首次答對題數
+        let sessionFirstTryTotal = 0;       // 首次作答總題數
+
+        let barChartInstance = null;
+        let doughnutChartInstance = null;
+        let currentBarSort = 'num'; // 'num' or 'count'
+
+        // 5. 初始化
+        window.onload = function() {
+            initStorage();
+            renderQuestionGrid();
+            updateStudentProgressUI();
+        };
+
+        function initStorage() {
+            const existing = localStorage.getItem(STORAGE_KEY);
+            if (!existing) {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+            }
+        }
+
+        function getRecords() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            } catch {
+                return [];
+            }
+        }
+
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-blue-900 text-white'
+            };
+            toast.className = `${colors[type]} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 fade-in`;
+            const icon = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info');
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${msg}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // 6. 雙模式切換
+        function switchMode(mode) {
+            const studentView = document.getElementById('view-student');
+            const teacherView = document.getElementById('view-teacher');
+            const btnStudent = document.getElementById('btn-mode-student');
+            const btnTeacher = document.getElementById('btn-mode-teacher');
+
+            if (mode === 'student') {
+                studentView.classList.remove('hidden');
+                teacherView.classList.add('hidden');
+                btnStudent.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-teal-600 text-white shadow";
+                btnTeacher.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-blue-100 hover:bg-white/10";
+            } else {
+                studentView.classList.add('hidden');
+                teacherView.classList.remove('hidden');
+                btnTeacher.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 bg-teal-600 text-white shadow";
+                btnStudent.className = "px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 text-blue-100 hover:bg-white/10";
+                renderTeacherDashboard();
+            }
+        }
+
+        // 7. 學生端功能
+        function saveStudentInfo() {
+            const input = document.getElementById('student-id-input').value.trim();
+            if (!input) {
+                showToast('請輸入座號與姓名（例如：101-05 陳小美）', 'error');
+                return;
+            }
+            currentStudentId = input;
+            document.getElementById('current-student-display').innerHTML =
+                `<span class="text-emerald-700 font-semibold"><i class="fa-solid fa-user-check mr-1"></i>目前登入學生：${currentStudentId}</span>`;
+            showToast(`已設定學生身分：${currentStudentId}`, 'success');
+        }
+
+        function renderQuestionGrid() {
+            const container = document.getElementById('question-grid-container');
+            container.innerHTML = '';
+
+            CATEGORIES.forEach(cat => {
+                const wrapper = document.createElement('div');
+                wrapper.innerHTML = `<div class="text-xs font-bold text-slate-600 mb-1.5">${cat.name}</div>`;
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-5 gap-1.5';
+
+                for (let i = cat.range[0]; i <= cat.range[1]; i++) {
+                    const btn = document.createElement('button');
+                    btn.textContent = i;
+                    btn.id = `q-btn-${i}`;
+                    btn.onclick = () => selectQuestion(i);
+                    btn.className = getQuestionButtonClass(i);
+                    grid.appendChild(btn);
+                }
+                wrapper.appendChild(grid);
+                container.appendChild(wrapper);
+            });
+        }
+
+        function getQuestionButtonClass(id) {
+            const base = "py-1.5 rounded-lg text-xs font-bold transition border ";
+            if (currentQuestionId === id) {
+                return base + "bg-blue-600 text-white border-blue-700 shadow-sm scale-105";
+            }
+            if (sessionPassed.has(id)) {
+                return base + "bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200";
+            }
+            if (sessionChecked.has(id)) {
+                return base + "bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100";
+            }
+            return base + "bg-slate-50 text-slate-700 border-slate-200 hover:bg-blue-50 hover:border-blue-300";
+        }
+
+        function refreshGridStyles() {
+            for (let i = 1; i <= 41; i++) {
+                const btn = document.getElementById(`q-btn-${i}`);
+                if (btn) btn.className = getQuestionButtonClass(i);
+            }
+        }
+
+        function jumpToQuestionInput() {
+            const val = parseInt(document.getElementById('question-number-input').value, 10);
+            if (isNaN(val) || val < 1 || val > 41) {
+                showToast('請輸入 1 到 41 之間的題號', 'error');
+                return;
+            }
+            selectQuestion(val);
+        }
+
+        function navigateQuestion(delta) {
+            if (!currentQuestionId) return;
+            const next = currentQuestionId + delta;
+            if (next >= 1 && next <= 41) {
+                selectQuestion(next);
+            }
+        }
+
+        function selectQuestion(id) {
+            const q = QUESTIONS.find(item => item.id === id);
+            if (!q) return;
+
+            currentQuestionId = id;
+            selectedSimOption = null;
+            sessionChecked.add(id);
+
+            document.getElementById('question-number-input').value = id;
+            document.getElementById('detail-placeholder').classList.add('hidden');
+            const detailCard = document.getElementById('detail-card');
+            detailCard.classList.remove('hidden');
+
+            const catInfo = CATEGORIES.find(c => c.id === q.cat);
+            document.getElementById('q-badge-num').textContent = `第 ${q.id} 題`;
+            document.getElementById('q-badge-cat').textContent = catInfo ? catInfo.name : '';
+            document.getElementById('q-original').textContent = q.original;
+            document.getElementById('q-answer').textContent = q.answer;
+            document.getElementById('q-explanation').innerHTML = q.explanation;
+
+            // 狀態標籤
+            updateQuestionStatusPill();
+
+            // 載入類似題
+            document.getElementById('sim-question').textContent = q.simQ;
+            const optsContainer = document.getElementById('sim-options');
+            optsContainer.innerHTML = '';
+
+            q.simOptions.forEach((optText, idx) => {
+                const label = document.createElement('button');
+                label.type = 'button';
+                label.onclick = () => selectSimOption(idx);
+                label.id = `sim-opt-${idx}`;
+                label.className = "text-left p-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition flex items-center gap-2";
+                label.innerHTML = `<span class="w-4 h-4 rounded-full border border-slate-400 flex-shrink-0"></span><span>${optText}</span>`;
+                optsContainer.appendChild(label);
+            });
+
+            const feedback = document.getElementById('sim-feedback');
+            feedback.classList.add('hidden');
+            if (sessionPassed.has(id)) {
+                feedback.className = "rounded-xl p-4 text-sm leading-relaxed bg-emerald-50 border border-emerald-200 text-emerald-800";
+                feedback.innerHTML = `<i class="fa-solid fa-circle-check mr-1.5"></i><strong>你已經通過本題的類似題囉！</strong><br>${q.simExp}`;
+                feedback.classList.remove('hidden');
+            }
+
+            refreshGridStyles();
+            updateStudentProgressUI();
+
+            // 手機版自動平滑滾動到詳解卡
+            if (window.innerWidth < 1024) {
+                detailCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function updateQuestionStatusPill() {
+            const pill = document.getElementById('q-status-pill');
+            if (sessionPassed.has(currentQuestionId)) {
+                pill.className = "text-xs px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 font-semibold";
+                pill.innerHTML = `<i class="fa-solid fa-check mr-1"></i>訂正完成`;
+            } else {
+                pill.className = "text-xs px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200 font-semibold";
+                pill.innerHTML = `<i class="fa-solid fa-clock mr-1"></i>待完成類似題`;
+            }
+        }
+
+        function selectSimOption(idx) {
+            selectedSimOption = idx;
+            const q = QUESTIONS.find(item => item.id === currentQuestionId);
+            q.simOptions.forEach((_, i) => {
+                const btn = document.getElementById(`sim-opt-${i}`);
+                if (i === idx) {
+                    btn.className = "text-left p-3.5 rounded-xl border-2 border-teal-600 bg-teal-50 text-teal-900 text-sm font-bold transition flex items-center gap-2";
+                    btn.querySelector('span').className = "w-4 h-4 rounded-full border-4 border-teal-600 bg-white flex-shrink-0";
+                } else {
+                    btn.className = "text-left p-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition flex items-center gap-2";
+                    btn.querySelector('span').className = "w-4 h-4 rounded-full border border-slate-400 flex-shrink-0";
+                }
+            });
+        }
+
+        function submitSimilarAnswer() {
+            if (selectedSimOption === null) {
+                showToast('請先選擇一個選項再送出答案！', 'error');
+                return;
+            }
+            const q = QUESTIONS.find(item => item.id === currentQuestionId);
+            const feedback = document.getElementById('sim-feedback');
+            const alreadyPassed = sessionPassed.has(currentQuestionId);
+
+            if (!sessionAttempts[currentQuestionId]) {
+                sessionAttempts[currentQuestionId] = 0;
+            }
+            sessionAttempts[currentQuestionId]++;
+
+            const isFirstTry = sessionAttempts[currentQuestionId] === 1 && !alreadyPassed;
+
+            if (selectedSimOption === q.simAnswer) {
+                if (isFirstTry) {
+                    sessionFirstTryTotal++;
+                    sessionFirstTryCorrect++;
+                }
+                sessionPassed.add(currentQuestionId);
+                feedback.className = "rounded-xl p-4 text-sm leading-relaxed bg-emerald-50 border border-emerald-200 text-emerald-800 fade-in";
+                feedback.innerHTML = `<i class="fa-solid fa-party-horn mr-1.5"></i><strong>太棒了！答對了！本題已標記為「訂正完成」。</strong><br><span class="text-emerald-700 mt-1 block">解析：${q.simExp}</span>`;
+                feedback.classList.remove('hidden');
+                showToast(`第 ${currentQuestionId} 題訂正完成！`, 'success');
+            } else {
+                if (isFirstTry) {
+                    sessionFirstTryTotal++;
+                }
+                feedback.className = "rounded-xl p-4 text-sm leading-relaxed bg-rose-50 border border-rose-200 text-rose-800 fade-in";
+                feedback.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1.5"></i><strong>答案不太對喔，再試一次吧！</strong><br><span class="text-rose-700 mt-1 block">小提示：回頭看一下上方詳解中的關鍵考點或句型結構。</span>`;
+                feedback.classList.remove('hidden');
+                showToast('答錯了，請再試一次！', 'error');
+            }
+
+            updateQuestionStatusPill();
+            refreshGridStyles();
+            updateStudentProgressUI();
+        }
+
+        function updateStudentProgressUI() {
+            document.getElementById('stat-my-checked').textContent = sessionChecked.size;
+            document.getElementById('stat-my-passed').textContent = sessionPassed.size;
+            const rate = sessionFirstTryTotal === 0 ? 0 : Math.round((sessionFirstTryCorrect / sessionFirstTryTotal) * 100);
+            document.getElementById('stat-my-rate').textContent = `${rate}%`;
+
+            const tagsContainer = document.getElementById('my-completed-tags');
+            if (sessionPassed.size === 0) {
+                tagsContainer.innerHTML = `<span class="text-slate-400">尚未完成任何題目</span>`;
+            } else {
+                const sorted = Array.from(sessionPassed).sort((a, b) => a - b);
+                tagsContainer.innerHTML = sorted.map(id =>
+                    `<span onclick="selectQuestion(${id})" class="cursor-pointer bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-md font-semibold hover:bg-emerald-200">#${id}</span>`
+                ).join('');
+            }
+        }
+
+        function submitSessionToBackend() {
+            if (!currentStudentId) {
+                const input = document.getElementById('student-id-input').value.trim();
+                if (!input) {
+                    showToast('請先在左上方輸入您的座號與姓名！', 'error');
+                    document.getElementById('student-id-input').focus();
+                    return;
+                }
+                currentStudentId = input;
+                document.getElementById('current-student-display').innerHTML =
+                    `<span class="text-emerald-700 font-semibold"><i class="fa-solid fa-user-check mr-1"></i>目前登入學生：${currentStudentId}</span>`;
+            }
+
+            if (sessionChecked.size === 0) {
+                showToast('您尚未查詢或訂正任何題目！', 'error');
+                return;
+            }
+
+            const now = new Date();
+            const ts = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            const record = {
+                studentId: currentStudentId,
+                checked: Array.from(sessionChecked).sort((a, b) => a - b),
+                simPassed: Array.from(sessionPassed).sort((a, b) => a - b),
+                firstTryTotal: sessionFirstTryTotal,
+                firstTryCorrect: sessionFirstTryCorrect,
+                timestamp: ts
+            };
+
+            const records = getRecords();
+            // 若同學生已存在則覆蓋更新，或直接新增
+            const existingIdx = records.findIndex(r => r.studentId === currentStudentId);
+            if (existingIdx >= 0) {
+                records[existingIdx] = record;
+            } else {
+                records.push(record);
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            showToast(`成功提交「${currentStudentId}」的訂正紀錄至教師後台！`, 'success');
+        }
+
+        function resetStudentSession() {
+            sessionChecked.clear();
+            sessionPassed.clear();
+            sessionAttempts = {};
+            sessionFirstTryCorrect = 0;
+            sessionFirstTryTotal = 0;
+            updateStudentProgressUI();
+            refreshGridStyles();
+            if (currentQuestionId) updateQuestionStatusPill();
+            showToast('已清空目前暫存進度', 'info');
+        }
+
+        // 8. 教師後台統計與圖表渲染
+        function renderTeacherDashboard() {
+            const records = getRecords();
+
+            // 計算各題被訂正次數 (1~41)
+            const qCounts = {};
+            for (let i = 1; i <= 41; i++) qCounts[i] = 0;
+
+            let totalChecked = 0;
+            let totalFirstTry = 0;
+            let totalFirstCorrect = 0;
+
+            records.forEach(r => {
+                totalChecked += r.checked.length;
+                totalFirstTry += (r.firstTryTotal || 0);
+                totalFirstCorrect += (r.firstTryCorrect || 0);
+                r.checked.forEach(qId => {
+                    if (qCounts[qId] !== undefined) qCounts[qId]++;
+                });
+            });
+
+            // 找出 Top 1 錯題
+            let topQId = null;
+            let maxCount = 0;
+            for (let i = 1; i <= 41; i++) {
+                if (qCounts[i] > maxCount) {
+                    maxCount = qCounts[i];
+                    topQId = i;
+                }
+            }
+
+            // KPI 卡片
+            document.getElementById('kpi-total-students').textContent = records.length;
+            document.getElementById('kpi-avg-questions').textContent = records.length ? (totalChecked / records.length).toFixed(1) : '0';
+            document.getElementById('kpi-top-wrong').textContent = topQId ? `第 ${topQId} 題 (${maxCount}人)` : '-';
+            document.getElementById('kpi-pass-rate').textContent = totalFirstTry ? `${Math.round((totalFirstCorrect / totalFirstTry) * 100)}%` : '0%';
+
+            const hasData = records.length > 0 && totalChecked > 0;
+            document.getElementById('bar-chart-empty').classList.toggle('hidden', hasData);
+            document.getElementById('bar-chart-wrapper').classList.toggle('hidden', !hasData);
+            document.getElementById('doughnut-chart-empty').classList.toggle('hidden', hasData);
+            document.getElementById('doughnut-chart-wrapper').classList.toggle('hidden', !hasData);
+
+            if (hasData) {
+                renderBarChart(qCounts);
+                renderDoughnutChart(qCounts);
+            } else {
+                if (barChartInstance) { barChartInstance.destroy(); barChartInstance = null; }
+                if (doughnutChartInstance) { doughnutChartInstance.destroy(); doughnutChartInstance = null; }
+            }
+
+            renderTop5Table(qCounts, records.length);
+            renderStudentTable();
+        }
+
+        function setBarSort(sortType) {
+            currentBarSort = sortType;
+            document.getElementById('sort-by-num').className = sortType === 'num'
+                ? 'px-3 py-1 rounded-md bg-white shadow text-slate-800 font-semibold'
+                : 'px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 font-medium';
+            document.getElementById('sort-by-count').className = sortType === 'count'
+                ? 'px-3 py-1 rounded-md bg-white shadow text-slate-800 font-semibold'
+                : 'px-3 py-1 rounded-md text-slate-600 hover:text-slate-900 font-medium';
+            renderTeacherDashboard();
+        }
+
+        function renderBarChart(qCounts) {
+            const ctx = document.getElementById('chart-bar-questions').getContext('2d');
+            if (barChartInstance) barChartInstance.destroy();
+
+            let items = [];
+            for (let i = 1; i <= 41; i++) {
+                items.push({ id: i, count: qCounts[i] });
+            }
+            if (currentBarSort === 'count') {
+                items.sort((a, b) => b.count - a.count || a.id - b.id);
+            }
+
+            const labels = items.map(item => `#${item.id}`);
+            const data = items.map(item => item.count);
+            const maxVal = Math.max(...data, 1);
+
+            const bgColors = data.map(val => {
+                if (val === maxVal && val > 0) return '#e11d48'; // 最高錯題紅色醒目
+                if (val >= maxVal * 0.7 && val > 0) return '#f59e0b'; // 次高橘黃
+                return '#0d9488'; // 一般湖水綠
+            });
+
+            barChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '訂正／錯誤人數',
+                        data: data,
+                        backgroundColor: bgColors,
+                        borderRadius: 4,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: (ctx) => `第 ${ctx[0].label.replace('#','')} 題`,
+                                label: (ctx) => `共有 ${ctx.raw} 位學生訂正`
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1 },
+                            grid: { color: '#f1f5f9' }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { size: 10 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderDoughnutChart(qCounts) {
+            const ctx = document.getElementById('chart-doughnut-categories').getContext('2d');
+            if (doughnutChartInstance) doughnutChartInstance.destroy();
+
+            const labels = CATEGORIES.map(c => c.short);
+            const colors = CATEGORIES.map(c => c.color);
+            const data = CATEGORIES.map(c => {
+                let sum = 0;
+                for (let i = c.range[0]; i <= c.range[1]; i++) {
+                    sum += qCounts[i];
+                }
+                return sum;
+            });
+
+            doughnutChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: colors,
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '58%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 12, font: { size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderTop5Table(qCounts, totalStudents) {
+            const tbody = document.getElementById('top5-tbody');
+            const arr = Object.keys(qCounts).map(id => ({ id: parseInt(id), count: qCounts[id] }));
+            arr.sort((a, b) => b.count - a.count || a.id - b.id);
+            const top5 = arr.slice(0, 5).filter(item => item.count > 0);
+
+            if (top5.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-6 text-center text-slate-400">目前尚無錯題統計資料</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = top5.map((item, idx) => {
+                const q = QUESTIONS.find(x => x.id === item.id);
+                const cat = CATEGORIES.find(c => c.id === q.cat);
+                const pct = totalStudents ? Math.round((item.count / totalStudents) * 100) : 0;
+                const badgeColor = idx === 0 ? 'bg-rose-100 text-rose-700' : (idx === 1 ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800');
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-6 py-3.5 font-bold">
+                            <span class="px-2.5 py-1 rounded-full text-xs ${badgeColor}">TOP ${idx + 1}</span>
+                        </td>
+                        <td class="px-6 py-3.5 font-bold text-slate-900">第 ${item.id} 題</td>
+                        <td class="px-6 py-3.5 text-slate-600">${cat ? cat.short : ''}</td>
+                        <td class="px-6 py-3.5">
+                            <span class="font-bold text-rose-600">${item.count} 人</span>
+                            <span class="text-xs text-slate-500 ml-1">(${pct}%)</span>
+                        </td>
+                        <td class="px-6 py-3.5 text-slate-700 text-xs sm:text-sm">
+                            <span class="font-semibold text-emerald-700 mr-2">[正解] ${q.answer}</span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderStudentTable() {
+            const tbody = document.getElementById('students-tbody');
+            const keyword = document.getElementById('search-student-input').value.trim().toLowerCase();
+            const records = getRecords().filter(r => r.studentId.toLowerCase().includes(keyword));
+
+            if (records.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-6 text-center text-slate-400">找不到符合條件的學生紀錄</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = records.map(r => {
+                const rate = r.firstTryTotal ? Math.round((r.firstTryCorrect / r.firstTryTotal) * 100) : 0;
+                const tags = r.checked.map(num => `<span class="inline-block bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-xs mr-1 mb-1">#${num}</span>`).join('');
+                return `
+                    <tr class="hover:bg-slate-50 transition">
+                        <td class="px-6 py-3.5 font-bold text-slate-900 whitespace-nowrap">${r.studentId}</td>
+                        <td class="px-6 py-3.5 font-semibold text-blue-900 whitespace-nowrap">${r.checked.length} 題</td>
+                        <td class="px-6 py-3.5 max-w-md">${tags}</td>
+                        <td class="px-6 py-3.5 whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${rate >= 80 ? 'bg-emerald-100 text-emerald-800' : (rate >= 60 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700')}">
+                                ${rate}%
+                            </span>
+                        </td>
+                        <td class="px-6 py-3.5 text-xs text-slate-500 whitespace-nowrap">${r.timestamp}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function exportToCSV() {
+            const records = getRecords();
+            if (records.length === 0) {
+                showToast('目前沒有資料可以匯出', 'error');
+                return;
+            }
+            let csv = '\uFEFF座號姓名,訂正題數,訂正題號清單,類似題首次答對率,提交時間\n';
+            records.forEach(r => {
+                const rate = r.firstTryTotal ? Math.round((r.firstTryCorrect / r.firstTryTotal) * 100) + '%' : '0%';
+                csv += `"${r.studentId}",${r.checked.length},"${r.checked.join('、')}",${rate},"${r.timestamp}"\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `英文1學習卷_U11_訂正統計表.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('CSV 統計報表已匯出！', 'success');
+        }
+
+        function restoreDemoData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_RECORDS));
+            renderTeacherDashboard();
+            showToast('已重設為預設模擬班級資料', 'info');
+        }
+
+        function clearAllRecords() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+            renderTeacherDashboard();
+            showToast('已清空全部後台統計紀錄', 'info');
+        }
+    </script>
+</body>
+</html>
